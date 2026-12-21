@@ -11,8 +11,12 @@ Exec provider plugin for scafctl -- executes shell commands using an embedded cr
 ## Installation
 
 ~~~bash
-# Build from source
-task build
+# Install from catalog
+scafctl plugins install exec
+
+# Build and install locally from source
+scafctl run action build
+scafctl build plugin --force --name exec --kind provider --version 0.1.0 --platform "$(go env GOOS)/$(go env GOARCH)=dist/scafctl-plugin-exec$(go env GOEXE)"
 
 # Or download from releases
 gh release download --repo github.com/oakwood-commons/scafctl-plugin-exec
@@ -20,13 +24,19 @@ gh release download --repo github.com/oakwood-commons/scafctl-plugin-exec
 
 ## Usage
 
-Register this plugin in your scafctl configuration, then reference the `exec` provider in your solutions.
+Declare the `exec` plugin in `bundle.plugins` and reference the `exec` provider in your solutions (see [examples/solution.yaml](examples/solution.yaml) for a complete runnable example).
 
 ### Resolver (`from`)
 
 `failOnError` defaults to `true` across all capabilities, so non-zero exit codes fail fast (and advance `resolve.with` fallback chains) instead of returning blank strings:
 
 ~~~yaml
+bundle:
+  plugins:
+    - name: exec
+      kind: provider
+      version: ">=0.1.0"
+
 spec:
   resolvers:
     git_sha:
@@ -92,22 +102,32 @@ spec:
 
 ## Development
 
+Tasks are defined in [actions.yaml](actions.yaml) and executed with `scafctl`:
+
 ~~~bash
-# Run tests
-task test
-
-# Run tests with race detector
-task test:race
-
-# Run linter
-task lint
-
-# Build
-task build
-
-# Full CI pipeline
-task ci
+scafctl run action test          # Run unit tests with -race
+scafctl run action test-cover    # Run tests with atomic coverage
+scafctl run action format-check  # Check gofmt -s formatting
+scafctl run action lint          # Run golangci-lint
+scafctl run action lint-fix      # Run golangci-lint with auto-fix
+scafctl run action build         # Build dist/scafctl-plugin-exec
+scafctl run action bench         # Run benchmarks
+scafctl run action clean         # Remove build and coverage artifacts
+scafctl run action ci            # Full local CI pipeline (format-check, lint, test, build)
 ~~~
+
+Validate and run the bundled example solution against a locally built binary:
+
+~~~bash
+scafctl run action build
+scafctl build plugin --force --name exec --kind provider --version 99.0.0 --platform "$(go env GOOS)/$(go env GOARCH)=dist/scafctl-plugin-exec$(go env GOEXE)"
+scafctl validate -f examples/solution.yaml
+scafctl run solution -f examples/solution.yaml
+~~~
+
+## Release
+
+Pushing a signed `vX.Y.Z` tag triggers [.github/workflows/release.yaml](.github/workflows/release.yaml), which invokes the shared `oakwood-commons/.github/.github/workflows/plugin-release.yml@v1` workflow using the built-in `GITHUB_TOKEN` (no static PAT required): it runs `-race` tests, builds multi-platform GoReleaser archives with keyless Cosign checksum signing, publishes and signs the OCI catalog artifact, and refreshes and verifies the catalog index.
 
 ## Contributing
 

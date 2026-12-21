@@ -1,0 +1,60 @@
+# Minimal runnable example exercising the exec provider plugin.
+#
+# Local plugin setup (optional before publishing):
+#   scafctl run action build
+#   scafctl build plugin --force --name exec --kind provider --version 99.0.0 --platform "$(go env GOOS)/$(go env GOARCH)=dist/scafctl-plugin-exec$(go env GOEXE)"
+#
+# Validate / Run:
+#   scafctl validate -f examples/solution.yaml
+#   scafctl run solution -f examples/solution.yaml
+apiVersion: scafctl.io/v1
+kind: Solution
+
+metadata:
+  name: exec-example
+  version: 1.0.0
+  displayName: Exec Provider Example
+  description: Minimal example solution demonstrating the exec provider plugin in resolver and workflow action phases.
+  category: examples
+  tags:
+    - example
+    - exec
+    - shell
+
+bundle:
+  plugins:
+    - name: exec
+      kind: provider
+      version: ">=0.1.0"
+
+spec:
+  resolvers:
+    greeting:
+      type: string
+      description: Resolve a greeting with the embedded cross-platform POSIX shell
+      resolve:
+        with:
+          - provider: exec
+            inputs:
+              command: 'msg="hello from exec provider"; printf "%s\n" "$msg"'
+              raw: true
+
+  workflow:
+    actions:
+      verify-greeting:
+        description: Echo the resolved greeting via shell arguments
+        provider: exec
+        inputs:
+          command: echo
+          args:
+            - rslvr: greeting
+
+      report:
+        description: Report the workflow execution result
+        dependsOn:
+          - verify-greeting
+        provider: message
+        inputs:
+          type: success
+          message:
+            expr: '"Resolved \"" + _.greeting + "\" (exitCode=" + string(__actions["verify-greeting"].results.exitCode) + ")."'
